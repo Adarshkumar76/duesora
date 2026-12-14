@@ -6,6 +6,7 @@ import type {
 } from "./types";
 import { formatCurrencyMinor } from "@/lib/currency/rates";
 import { getAppBaseUrl } from "@/lib/url";
+import { assertPublicHttpUrl, readBoundedText } from "@/lib/security/ssrf";
 
 export function buildNtfyRenewalPayload(data: RenewalAlertData): Record<string, unknown> {
   const amountStr =
@@ -106,8 +107,11 @@ export async function sendNtfyNotification(
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
 
+    await assertPublicHttpUrl(url);
+
     const response = await fetch(url, {
       method: "POST",
+      redirect: "manual",
       headers: {
         "Content-Type": "application/json",
       },
@@ -118,7 +122,7 @@ export async function sendNtfyNotification(
     clearTimeout(timeout);
 
     if (!response.ok) {
-      const errorText = await response.text().catch(() => "");
+      const errorText = await readBoundedText(response, 4096).catch(() => "");
       return {
         success: false,
         statusCode: response.status,

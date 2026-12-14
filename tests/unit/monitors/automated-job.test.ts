@@ -148,12 +148,12 @@ describe("Cron Authorization (verifyCronAuthorization)", () => {
     expect(result.source).toBe("cron_secret");
   });
 
-  it("authenticates successfully via ?secret= query parameter", async () => {
+  it("rejects ?secret= query parameter", async () => {
     process.env.CRON_SECRET = "super-secret-cron-token-123";
     const req = new NextRequest("http://localhost:3000/api/cron/monitor?secret=super-secret-cron-token-123");
 
     const result = await verifyCronAuthorization(req);
-    expect(result.authorized).toBe(true);
+    expect(result.authorized).toBe(false);
     expect(result.source).toBe("cron_secret");
   });
 

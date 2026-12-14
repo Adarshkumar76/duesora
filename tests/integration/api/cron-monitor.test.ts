@@ -82,7 +82,12 @@ describe("API: /api/cron/monitor", () => {
     });
 
     const req = new NextRequest(
-      "http://localhost:3000/api/cron/monitor?workspaceId=ws-specific&secret=test-cron-secret-xyz"
+      "http://localhost:3000/api/cron/monitor?workspaceId=ws-specific",
+      {
+        headers: {
+          "x-cron-secret": "test-cron-secret-xyz",
+        },
+      }
     );
 
     const res = await postMonitorCron(req);

@@ -1,6 +1,7 @@
 import type { RenewalAlertData, MonitorAlertData, TestAlertData, PriceChangeAlertData } from "./types";
 import { CURRENCY_SYMBOLS } from "@/lib/currency/rates";
 import { getAppBaseUrl } from "@/lib/url";
+import { assertPublicHttpUrl, readBoundedText } from "@/lib/security/ssrf";
 
 const TIMEOUT_MS = 5000;
 
@@ -290,8 +291,11 @@ export async function sendSlackWebhook(
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
+    await assertPublicHttpUrl(webhookUrl);
+
     const response = await fetch(webhookUrl, {
       method: "POST",
+      redirect: "manual",
       headers: {
         "Content-Type": "application/json",
       },
@@ -302,7 +306,7 @@ export async function sendSlackWebhook(
     clearTimeout(timeout);
 
     if (!response.ok) {
-      const errText = await response.text().catch(() => "");
+      const errText = await readBoundedText(response, 4096).catch(() => "");
       return {
         success: false,
         statusCode: response.status,

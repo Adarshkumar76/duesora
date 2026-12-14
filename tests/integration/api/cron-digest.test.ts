@@ -28,7 +28,7 @@ describe("Cron API: /api/cron/digest", () => {
     vi.mocked(verifyCronAuthorization).mockResolvedValue({
       authorized: false,
       reason: "Missing Bearer token",
-      source: "dev_mode",
+      source: "cron_secret",
     });
 
     const req = new NextRequest("http://localhost:3000/api/cron/digest");

@@ -5,6 +5,12 @@ import { auth } from "@/auth";
 import { getDb } from "@/db";
 import { generateCalendarToken } from "@/lib/calendar/token";
 
+vi.mock("@/lib/env", () => ({
+  env: {
+    AUTH_SECRET: "test-auth-secret-at-least-32-chars-long",
+  },
+}));
+
 vi.mock("@/auth", () => ({
   auth: vi.fn(),
 }));

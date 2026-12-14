@@ -1,5 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { generateCalendarToken, verifyCalendarToken } from "@/lib/calendar/token";
+
+vi.mock("@/lib/env", () => ({
+  env: {
+    AUTH_SECRET: "test-auth-secret-at-least-32-chars-long",
+  },
+}));
 
 describe("Calendar Feed: Token Generation & Verification", () => {
   const workspaceId = "ws-12345-abcde";

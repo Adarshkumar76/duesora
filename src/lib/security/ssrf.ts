@@ -49,3 +49,41 @@ export async function assertPublicHttpUrl(url: string): Promise<void> {
     throw new Error("Host resolves to a private or loopback address");
   }
 }
+
+/**
+ * Reads a Response body up to `maxBytes` UTF-8 bytes to prevent unbounded memory growth.
+ */
+export async function readBoundedText(response: Response, maxBytes = 16384): Promise<string> {
+  if (!response.body) {
+    const raw = await response.text().catch(() => "");
+    return raw.length > maxBytes ? raw.slice(0, maxBytes) : raw;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      const remaining = maxBytes - total;
+      if (remaining <= 0) break;
+      if (value.byteLength > remaining) {
+        chunks.push(value.subarray(0, remaining));
+        total += remaining;
+        break;
+      }
+      chunks.push(value);
+      total += value.byteLength;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}

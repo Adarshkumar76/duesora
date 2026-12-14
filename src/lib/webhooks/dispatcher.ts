@@ -6,7 +6,7 @@ import {
   type WebhookEndpointItem,
 } from "./repository";
 import { signWebhookPayload } from "./signer";
-import { assertPublicHttpUrl } from "@/lib/security/ssrf";
+import { assertPublicHttpUrl, readBoundedText } from "@/lib/security/ssrf";
 
 export interface WebhookPayload<T = Record<string, unknown>> {
   id: string;
@@ -47,10 +47,9 @@ async function deliverToEndpoint(
   let errorMessage: string | undefined;
   let deliveryStatus: "success" | "failed" = "failed";
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
-
     await assertPublicHttpUrl(endpoint.url);
 
     const response = await fetch(endpoint.url, {
@@ -68,9 +67,8 @@ async function deliverToEndpoint(
       signal: controller.signal,
     });
 
-    clearTimeout(timeoutId);
     statusCode = response.status;
-    responseBody = await response.text();
+    responseBody = await readBoundedText(response, 16384);
 
     if (response.ok) {
       deliveryStatus = "success";
@@ -83,6 +81,8 @@ async function deliverToEndpoint(
     } else {
       errorMessage = "Network request failed";
     }
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   const durationMs = Math.round(performance.now() - startTime);

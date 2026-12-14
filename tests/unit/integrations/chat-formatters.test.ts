@@ -1,4 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+
+vi.mock("node:dns/promises", () => ({
+  default: {
+    lookup: vi.fn().mockResolvedValue([{ address: "93.184.216.34", family: 4 }]),
+  },
+}));
 import {
   isValidSlackWebhookUrl,
   isValidDiscordWebhookUrl,
@@ -377,6 +383,23 @@ describe("Chat Integrations Formatters & Webhook Delivery", () => {
       });
       expect(res.success).toBe(true);
       expect(res.statusCode).toBe(200);
+    });
+
+    it("blocks private/loopback SSRF URLs without calling fetch", async () => {
+      const fetchSpy = vi.fn();
+      global.fetch = fetchSpy;
+
+      const res1 = await sendSlackWebhook("http://127.0.0.1:8080/hook", { text: "hello" });
+      expect(res1.success).toBe(false);
+      expect(res1.error).toContain("Private or loopback");
+
+      const res2 = await sendGotifyNotification("http://169.254.169.254/latest/meta-data", {
+        title: "Test",
+        message: "SSRF",
+      });
+      expect(res2.success).toBe(false);
+      expect(res2.error).toContain("Private or loopback");
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 });
