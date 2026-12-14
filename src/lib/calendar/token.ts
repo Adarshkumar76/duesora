@@ -5,7 +5,10 @@ import { env } from "@/lib/env";
  * Generates a deterministic, secure feed token for a workspace calendar.
  */
 export function generateCalendarToken(workspaceId: string): string {
-  const secret = env.AUTH_SECRET || "default-duesora-auth-secret";
+  const secret = env.AUTH_SECRET;
+  if (!secret) {
+    throw new Error("AUTH_SECRET must be set to generate calendar feed tokens");
+  }
   return crypto
     .createHmac("sha256", secret)
     .update(`calendar-feed:${workspaceId}`)

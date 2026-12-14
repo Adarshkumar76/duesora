@@ -6,6 +6,7 @@ import {
   type WebhookEndpointItem,
 } from "./repository";
 import { signWebhookPayload } from "./signer";
+import { assertPublicHttpUrl } from "@/lib/security/ssrf";
 
 export interface WebhookPayload<T = Record<string, unknown>> {
   id: string;
@@ -50,8 +51,11 @@ async function deliverToEndpoint(
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
+    await assertPublicHttpUrl(endpoint.url);
+
     const response = await fetch(endpoint.url, {
       method: "POST",
+      redirect: "manual",
       headers: {
         "Content-Type": "application/json",
         "User-Agent": "Duesora-Webhook/0.1",

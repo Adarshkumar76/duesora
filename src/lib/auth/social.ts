@@ -38,6 +38,12 @@ export async function handleSocialSignIn({
     .where(eq(users.email, sanitizedEmail))
     .limit(1);
 
+  // Never auto-link an OAuth login to an account that already has a local password;
+  // otherwise a provider email claim could take over a credentials account.
+  if (existingUser && existingUser.passwordHash) {
+    throw new Error("An account with this email already exists. Sign in with your password.");
+  }
+
   if (!existingUser) {
     const userName = name || (provider === "github" ? "GitHub User" : "Google User");
     const workspaceSlug = generateSlug(userName);

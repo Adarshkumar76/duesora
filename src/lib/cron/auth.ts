@@ -1,60 +1,40 @@
 import { NextRequest } from "next/server";
-import { auth } from "@/auth";
+import crypto from "crypto";
 
 export interface CronAuthResult {
   authorized: boolean;
   reason?: string;
-  source: "cron_secret" | "session" | "dev_mode";
+  source: "cron_secret";
 }
 
+function safeEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Cron endpoints are platform-wide (they process every workspace), so they are
+ * only reachable with the server-side CRON_SECRET. Sessions, query-string secrets,
+ * and hardcoded dev secrets are intentionally NOT accepted.
+ */
 export async function verifyCronAuthorization(request: NextRequest): Promise<CronAuthResult> {
   const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return {
+      authorized: false,
+      reason: "CRON_SECRET is not configured",
+      source: "cron_secret",
+    };
+  }
 
-  // 1. Check Authorization header (Bearer token)
   const authHeader = request.headers.get("authorization");
-  if (authHeader?.startsWith("Bearer ")) {
-    const token = authHeader.slice(7).trim();
-    if (cronSecret && token === cronSecret) {
-      return { authorized: true, source: "cron_secret" };
-    }
-    if (token === "duesora-dev-cron-secret" && process.env.NODE_ENV !== "production") {
-      return { authorized: true, source: "dev_mode" };
-    }
-  }
+  const bearer = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : null;
+  const customHeader = request.headers.get("x-cron-secret")?.trim() ?? null;
 
-  // 2. Check x-cron-secret custom header
-  const customHeader = request.headers.get("x-cron-secret");
-  if (customHeader) {
-    if (cronSecret && customHeader === cronSecret) {
-      return { authorized: true, source: "cron_secret" };
-    }
-    if (customHeader === "duesora-dev-cron-secret" && process.env.NODE_ENV !== "production") {
-      return { authorized: true, source: "dev_mode" };
-    }
-  }
-
-  // 3. Check ?secret= query parameter
-  const querySecret = request.nextUrl.searchParams.get("secret");
-  if (querySecret) {
-    if (cronSecret && querySecret === cronSecret) {
-      return { authorized: true, source: "cron_secret" };
-    }
-    if (querySecret === "duesora-dev-cron-secret" && process.env.NODE_ENV !== "production") {
-      return { authorized: true, source: "dev_mode" };
-    }
-  }
-
-  // 4. Check active authenticated session (allows triggering from UI)
-  try {
-    const session = await auth();
-    if (session?.user?.id) {
-      return { authorized: true, source: "session" };
-    }
-  } catch {}
-
-  // 5. Dev mode fallback when CRON_SECRET is not configured in environment
-  if (!cronSecret && process.env.NODE_ENV !== "production") {
-    return { authorized: true, source: "dev_mode" };
+  if ((bearer && safeEqual(bearer, cronSecret)) || (customHeader && safeEqual(customHeader, cronSecret))) {
+    return { authorized: true, source: "cron_secret" };
   }
 
   return {
